@@ -1,0 +1,32 @@
+[
+  {"source": "Electrek", "url": "https://electrek.co/feed/"},
+  {"source": "InsideEVs", "url": "https://insideevs.com/rss/articles/all/"},
+  {"source": "electrive", "url": "https://www.electrive.com/feed/"},
+  {"source": "CleanTechnica", "url": "https://cleantechnica.com/category/clean-transport-2/electric-vehicles/feed/"},
+  {"source": "Charged EVs", "url": "https://chargedevs.com/feed/"},
+  {"source": "Teslarati", "url": "https://www.teslarati.com/category/news/feed/", "only_ev": true},
+  {"source": "Drive Tesla", "url": "https://driveteslacanada.ca/feed/"},
+  {"source": "The Driven", "url": "https://thedriven.io/category/ev-news/feed/"},
+  {"source": "Electric Autonomy", "url": "https://electricautonomy.ca/feed/"},
+  {"source": "EV Central", "url": "https://evcentral.com.au/feed/"},
+  {"source": "CnEVPost", "url": "https://cnevpost.com/feed/"},
+  {"source": "Sustainable Bus", "url": "https://www.sustainable-bus.com/feed/", "only_ev": true},
+  {"source": "Batteries News", "url": "https://batteriesnews.com/feed/", "only_ev": true},
+
+  {"source": "EVreporter", "url": "https://evreporter.com/feed/", "region": "India"},
+  {"source": "E-Vehicleinfo", "url": "https://e-vehicleinfo.com/feed/", "region": "India"},
+  {"source": "EV Mechanica", "url": "https://www.evmechanica.com/feed/", "region": "India"},
+  {"source": "ElectricVehicles.in", "url": "https://electricvehicles.in/feed/", "region": "India"},
+  {"source": "All India EV", "url": "https://allindiaev.com/feed/", "region": "India"},
+  {"source": "EV Update", "url": "https://evupdatemedia.com/feed/", "region": "India"},
+  {"source": "RushLane", "url": "https://www.rushlane.com/feed", "region": "India", "only_ev": true},
+  {"source": "GaadiWaadi", "url": "https://gaadiwaadi.com/feed/", "region": "India", "only_ev": true},
+    {"source": "EV Tech News", "url": "https://evtechnews.in/feed/", "region": "India", "only_ev": true},
+  {"source": "autoX", "url": "https://www.autox.com/feed/", "region": "India", "only_ev": true},
+
+  {"source": "BBC News", "url": "https://feeds.bbci.co.uk/news/business/rss.xml", "only_ev": true},
+  {"source": "The Guardian", "url": "https://www.theguardian.com/environment/electric-cars/rss", "only_ev": true},
+  {"source": "TechCrunch", "url": "https://techcrunch.com/feed/", "only_ev": true},
+  {"source": "The Verge", "url": "https://www.theverge.com/rss/index.xml", "only_ev": true},
+  {"source": "Economic Times", "url": "https://economictimes.indiatimes.com/rssfeedsdefault.cms", "only_ev": true}
+]

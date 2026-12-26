@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>EV news teller</title>
+<style>
+:root {
+  --bg: #f4f6f8; --ink: #14202b; --muted: #566573; --line: #d5dce2;
+  --panel: #ffffff; --accent: #0b5f6b; --on-accent: #ffffff; --now: #dff0f1;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #10171d; --ink: #e8edf1; --muted: #9aa9b5; --line: #2b3741;
+    --panel: #18222a; --accent: #6cc7d1; --on-accent: #08262b; --now: #17343a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+.wrap { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
+header { padding: 1.75rem 0 1rem; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; letter-spacing: -.02em; }
+#status { margin: .25rem 0 0; color: var(--muted); font-size: .9rem; }
+.controls { position: sticky; top: 0; z-index: 2; background: var(--bg);
+  border-bottom: 1px solid var(--line); padding: .5rem 0; }
+.row { display: flex; gap: .5rem; }
+input, select, button { font: inherit; color: inherit; min-height: 2.75rem;
+  border: 1px solid var(--line); border-radius: .5rem; background: var(--panel); padding: 0 .8rem; }
+input { flex: 1; min-width: 0; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.topics { display: flex; gap: .4rem; overflow-x: auto; padding: .5rem .2rem .2rem; margin: 0 -.2rem; }
+.topics button { min-height: 2.25rem; white-space: nowrap; border-radius: 2rem; font-size: .9rem; }
+.topics button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+#list { list-style: none; margin: 0; padding: 0 0 8rem; }
+#list li { padding: 1.1rem .75rem; margin: 0 -.75rem; border-bottom: 1px solid var(--line);
+  scroll-margin: 9rem; overflow-wrap: anywhere; }
+#list li.now { background: var(--now); border-radius: .5rem; }
+.meta { color: var(--muted); font-size: .85rem; }
+h2 { margin: .15rem 0 .3rem; font-size: 1.15rem; line-height: 1.35; font-weight: 650; }
+h2 a { color: inherit; text-decoration: none; }
+h2 a:hover { text-decoration: underline; }
+li p { margin: 0 0 .4rem; }
+.foot { display: flex; gap: .3rem .9rem; flex-wrap: wrap; align-items: center; font-size: .9rem; }
+.foot a { color: var(--accent); }
+.foot button { min-height: 2rem; padding: 0 .7rem; font-size: .85rem; }
+#empty { padding: 3rem 0; color: var(--muted); }
+#more { display: block; margin: -6.5rem auto 8rem; }
+.player { position: fixed; inset: auto 0 0; z-index: 3; background: var(--panel);
+  border-top: 1px solid var(--line); padding: .6rem 0 calc(.6rem + env(safe-area-inset-bottom)); }
+.player .row { align-items: center; }
+#play { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
+#saying { flex: 1; min-width: 0; font-size: .9rem; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#voice { max-width: 11rem; }
+[hidden] { display: none !important; }
+@media (max-width: 34rem) { .player .row { flex-wrap: wrap; } #saying { order: -1; flex-basis: 100%; } #voice { flex: 1; min-width: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>EV news teller</h1>
+    <p id="status"></p>
+  </header>
+  <div class="controls">
+    <div class="row">
+      <input id="search" type="search" placeholder="Search EV news" aria-label="Search EV news">
+      <select id="sort" aria-label="Order">
+        <option value="latest">Latest</option>
+        <option value="covered">Most covered</option>
+      </select>
+    </div>
+    <div class="topics" id="topics" role="group" aria-label="Topics"></div>
+  </div>
+  <main>
+    <ol id="list"></ol>
+    <p id="empty" hidden>No stories match. Try another word or topic.</p>
+    <button id="more" hidden>Show more stories</button>
+  </main>
+</div>
+<div class="player" id="player" hidden>
+  <div class="wrap row">
+    <button id="play">Read the news</button>
+    <button id="next" hidden>Next</button>
+    <button id="stop" hidden>Stop</button>
+    <span id="saying"></span>
+    <select id="voice" aria-label="Voice"></select>
+  </div>
+</div>
+<script>
+const NEWS = /*NEWS_DATA*/null;
+const $ = id => document.getElementById(id);
+const PAGE = 40;
+let topic = "All", shown = PAGE, visible = [];
+
+function make(tag, text, props) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  return Object.assign(node, props);
+}
+function link(text, url) {
+  return make("a", text, { href: url, target: "_blank", rel: "noopener noreferrer" });
+}
+function ago(seconds) {
+  const minutes = Math.max(0, Math.round((Date.now() / 1000 - seconds) / 60));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return minutes + " min ago";
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? hours + " hr ago" : Math.round(hours / 24) + (hours < 36 ? " day ago" : " days ago");
+}
+
+/* ----- list ----- */
+function showStatus() {
+  const ok = NEWS.feeds - NEWS.failed.length;
+  $("status").textContent = `${NEWS.stories.length} stories, updated ${ago(NEWS.built)}. ` +
+    (NEWS.failed.length ? `${ok} of ${NEWS.feeds} feeds answered.` : `All ${NEWS.feeds} feeds answered.`);
+  $("status").title = NEWS.failed.length ? "Did not answer: " + NEWS.failed.join(", ") : "";
+}
+function filter() {
+  const terms = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  visible = NEWS.stories.filter(s => {
+    if (topic !== "All" && !s.topics.includes(topic)) return false;
+    const text = [s.title, s.summary, ...s.links.map(l => l.source)].join(" ").toLowerCase();
+    return terms.every(t => text.includes(t));
+  });
+  if ($("sort").value === "covered") visible.sort((a, b) => b.links.length - a.links.length);
+  history.replaceState(null, "", "#" + new URLSearchParams({ topic, q: $("search").value, sort: $("sort").value }));
+}
+function draw() {
+  $("list").replaceChildren(...visible.slice(0, shown).map((s, i) => {
+    const li = make("li");
+    const h2 = make("h2");
+    h2.append(link(s.title, s.links[0].url));
+    li.append(make("div", [s.topics.join(", "), s.time && ago(s.time)].filter(Boolean).join(" · "), { className: "meta" }), h2);
+    if (s.summary) li.append(make("p", s.summary));
+    const foot = make("div", "", { className: "foot" });
+    foot.append(...s.links.map(l => link(l.source, l.url)));
+    if (canSpeak) foot.append(make("button", "Read aloud", { onclick: () => start(i) }));
+    li.append(foot);
+    li.classList.toggle("now", speaking && s === queue[at]);
+    return li;
+  }));
+  $("empty").hidden = visible.length > 0;
+  $("more").hidden = visible.length <= shown;
+}
+function update() { shown = PAGE; filter(); draw(); }
+
+function drawTopics() {
+  $("topics").replaceChildren(...["All", ...NEWS.topics].map(name => {
+    const button = make("button", name, { onclick: () => { topic = name; drawTopics(); update(); } });
+    button.setAttribute("aria-pressed", name === topic);
+    return button;
+  }));
+}
+
+/* ----- reading aloud ----- */
+const canSpeak = "speechSynthesis" in window;
+let queue = [], at = 0, speaking = false, paused = false, turn = 0;
+
+function start(index) { queue = visible.slice(); at = index; speaking = true; say(); }
+function say() {
+  const mine = ++turn; // events from an utterance that was cancelled are ignored
+  speechSynthesis.cancel();
+  paused = false;
+  if (at >= queue.length) return stop();
+  const s = queue[at];
+  const speech = new SpeechSynthesisUtterance(`From ${s.links[0].source}. ${s.title}. ${s.summary}`);
+  const voice = speechSynthesis.getVoices().find(v => v.voiceURI === $("voice").value);
+  if (voice) { speech.voice = voice; speech.lang = voice.lang; }
+  speech.onend = () => { if (mine === turn) { at++; say(); } };
+  speech.onerror = () => { if (mine === turn) { stop(); $("saying").textContent = "This voice did not work. Try another one."; } };
+  speechSynthesis.speak(speech);
+  const position = visible.indexOf(s);
+  if (position >= shown) shown = position + PAGE;
+  draw();
+  if (position >= 0) $("list").children[position].scrollIntoView({
+    block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  drawPlayer();
+}
+function stop() {
+  turn++; speaking = paused = false;
+  speechSynthesis.cancel();
+  draw(); drawPlayer();
+}
+function drawPlayer() {
+  $("play").textContent = !speaking ? "Read the news" : paused ? "Continue" : "Pause";
+  $("next").hidden = $("stop").hidden = !speaking;
+  $("saying").textContent = speaking ? queue[at].title : "";
+}
+function loadVoices() {
+  const voices = speechSynthesis.getVoices();
+  const english = voices.filter(v => v.lang.startsWith("en"));
+  const list = english.length ? english : voices;
+  const chosen = $("voice").value;
+  $("voice").replaceChildren(...list.map(v => make("option", v.name, { value: v.voiceURI })));
+  $("voice").hidden = !list.length;
+  const best = list.find(v => v.voiceURI === chosen) || list.find(v => /en.IN/.test(v.lang)) || list[0];
+  if (best) $("voice").value = best.voiceURI;
+}
+
+/* ----- start ----- */
+const saved = new URLSearchParams(location.hash.slice(1));
+if (NEWS.topics.includes(saved.get("topic"))) topic = saved.get("topic");
+$("search").value = saved.get("q") || "";
+if (saved.get("sort") === "covered") $("sort").value = "covered";
+
+$("search").oninput = $("sort").onchange = update;
+$("more").onclick = () => { shown += PAGE; draw(); };
+if (canSpeak) {
+  $("player").hidden = false;
+  $("play").onclick = () => {
+    if (!speaking) return visible.length ? start(0) : undefined;
+    paused = !paused;
+    paused ? speechSynthesis.pause() : speechSynthesis.resume();
+    drawPlayer();
+  };
+  $("next").onclick = () => { at++; say(); };
+  $("stop").onclick = stop;
+  $("voice").onchange = () => { if (speaking) say(); };
+  speechSynthesis.onvoiceschanged = loadVoices;
+  loadVoices();
+  speechSynthesis.cancel();
+}
+drawTopics(); showStatus(); update();
+setInterval(showStatus, 60000);
+// Load the newest page every 10 minutes, unless someone is listening, typing or reading further down
+setInterval(() => {
+  if (!speaking && scrollY < 200 && document.activeElement !== $("search")) location.reload();
+}, 600000);
+</script>
+</body>
+</html>
