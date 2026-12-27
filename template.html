@@ -46,6 +46,8 @@ li p { margin: 0 0 .4rem; }
 .foot a { color: var(--accent); }
 .foot button { min-height: 2rem; padding: 0 .7rem; font-size: .85rem; }
 #empty { padding: 3rem 0; color: var(--muted); }
+#fresh { display: block; margin: .8rem auto 0; background: var(--accent); color: var(--on-accent);
+  border-color: var(--accent); font-weight: 600; position: sticky; top: 8rem; z-index: 1; }
 #more { display: block; margin: -6.5rem auto 8rem; }
 .player { position: fixed; inset: auto 0 0; z-index: 3; background: var(--panel);
   border-top: 1px solid var(--line); padding: .6rem 0 calc(.6rem + env(safe-area-inset-bottom)); }
@@ -75,6 +77,7 @@ li p { margin: 0 0 .4rem; }
     <div class="topics" id="topics" role="group" aria-label="Topics"></div>
   </div>
   <main>
+    <button id="fresh" aria-live="polite" hidden></button>
     <ol id="list"></ol>
     <p id="empty" hidden>No stories match. Try another word or topic.</p>
     <button id="more" hidden>Show more stories</button>
@@ -90,7 +93,7 @@ li p { margin: 0 0 .4rem; }
   </div>
 </div>
 <script>
-const NEWS = /*NEWS_DATA*/null;
+let NEWS = /*NEWS_DATA*/null;
 const $ = id => document.getElementById(id);
 const PAGE = 40;
 let topic = "All", shown = PAGE, visible = [];
@@ -110,6 +113,8 @@ function ago(seconds) {
   const hours = Math.round(minutes / 60);
   return hours < 24 ? hours + " hr ago" : Math.round(hours / 24) + (hours < 36 ? " day ago" : " days ago");
 }
+
+const key = story => story.links[0].url;
 
 /* ----- list ----- */
 function showStatus() {
@@ -139,7 +144,7 @@ function draw() {
     foot.append(...s.links.map(l => link(l.source, l.url)));
     if (canSpeak) foot.append(make("button", "Read aloud", { onclick: () => start(i) }));
     li.append(foot);
-    li.classList.toggle("now", speaking && s === queue[at]);
+    li.classList.toggle("now", speaking && key(s) === key(queue[at]));
     return li;
   }));
   $("empty").hidden = visible.length > 0;
@@ -172,7 +177,7 @@ function say() {
   speech.onend = () => { if (mine === turn) { at++; say(); } };
   speech.onerror = () => { if (mine === turn) { stop(); $("saying").textContent = "This voice did not work. Try another one."; } };
   speechSynthesis.speak(speech);
-  const position = visible.indexOf(s);
+  const position = visible.findIndex(v => key(v) === key(s));
   if (position >= shown) shown = position + PAGE;
   draw();
   if (position >= 0) $("list").children[position].scrollIntoView({
@@ -224,11 +229,42 @@ if (canSpeak) {
   speechSynthesis.cancel();
 }
 drawTopics(); showStatus(); update();
-setInterval(showStatus, 60000);
-// Load the newest page every 10 minutes, unless someone is listening, typing or reading further down
-setInterval(() => {
-  if (!speaking && scrollY < 200 && document.activeElement !== $("search")) location.reload();
-}, 600000);
+setInterval(showStatus, 30000);
+
+/* ----- new stories while the page is open ----- */
+let waiting = null;
+function showNew() {
+  NEWS = waiting; waiting = null;
+  $("fresh").hidden = true;
+  showStatus(); filter(); draw();
+}
+async function check() {
+  let latest;
+  try {
+    const answer = await fetch("news.json", { cache: "no-cache" });
+    if (!answer.ok) return;
+    latest = await answer.json();
+  } catch { return; } // offline, or the file is being replaced: try again next time
+  if (latest.built <= (waiting || NEWS).built) return;
+  const known = new Set(NEWS.stories.flatMap(s => s.links.map(l => l.url)));
+  const count = latest.stories.filter(s => !s.links.some(l => known.has(l.url))).length;
+  waiting = latest;
+  // Do not move the list under someone who is reading further down or listening
+  if (!speaking && scrollY < 200) return showNew();
+  if (!count) { NEWS.built = latest.built; NEWS.failed = latest.failed; return showStatus(); }
+  $("fresh").textContent = count === 1 ? "Show 1 new story" : `Show ${count} new stories`;
+  $("fresh").hidden = false;
+}
+$("fresh").onclick = () => { showNew(); if (!speaking) scrollTo(0, 0); };
+if (location.protocol === "file:") {
+  // A page opened from the disk cannot read news.json, so it reloads instead
+  setInterval(() => {
+    if (!speaking && scrollY < 200 && document.activeElement !== $("search")) location.reload();
+  }, 120000);
+} else {
+  setInterval(() => { if (!document.hidden) check(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+}
 </script>
 </body>
 </html>

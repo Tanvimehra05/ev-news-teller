@@ -21,7 +21,7 @@
   {"source": "EV Update", "url": "https://evupdatemedia.com/feed/", "region": "India"},
   {"source": "RushLane", "url": "https://www.rushlane.com/feed", "region": "India", "only_ev": true},
   {"source": "GaadiWaadi", "url": "https://gaadiwaadi.com/feed/", "region": "India", "only_ev": true},
-    {"source": "EV Tech News", "url": "https://evtechnews.in/feed/", "region": "India", "only_ev": true},
+  {"source": "EV Tech News", "url": "https://evtechnews.in/feed/", "region": "India", "only_ev": true},
   {"source": "autoX", "url": "https://www.autox.com/feed/", "region": "India", "only_ev": true},
 
   {"source": "BBC News", "url": "https://feeds.bbci.co.uk/news/business/rss.xml", "only_ev": true},

@@ -3,7 +3,7 @@
 
     python news.py            collect once and write site/index.html
     python news.py --open     the same, then open the page in your browser
-    python news.py --watch    keep collecting every 20 minutes
+    python news.py --watch    keep collecting every 5 minutes
 
 Needs Python 3.9 or newer and nothing else. The outlets are in feeds.json. An outlet marked
 "only_ev" covers other subjects too, so only its electric vehicle stories are kept.
@@ -269,6 +269,7 @@ def build(feeds_file, out, state_file):
             "topics": ["India", *TOPICS], "stories": stories}
     # "<" is escaped so that no headline can close the script tag
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    write(out.with_name("news.json"), payload)  # an open page checks this file for new stories
     template = (HERE / "template.html").read_text(encoding="utf-8")
     write(out, template.replace("/*NEWS_DATA*/null", payload))
     write(state_file, json.dumps(items, ensure_ascii=False))
@@ -280,7 +281,7 @@ def main():
     parser = argparse.ArgumentParser(description="Collect EV news and build the page.")
     parser.add_argument("--open", action="store_true", help="open the page when it is ready")
     parser.add_argument("--watch", action="store_true", help="keep running and collect again and again")
-    parser.add_argument("--minutes", type=int, default=20, help="minutes between runs with --watch")
+    parser.add_argument("--minutes", type=int, default=5, help="minutes between runs with --watch")
     parser.add_argument("--feeds", type=Path, default=HERE / "feeds.json")
     parser.add_argument("--out", type=Path, default=HERE / "site" / "index.html")
     parser.add_argument("--state", type=Path, default=HERE / "data" / "stories.json")
